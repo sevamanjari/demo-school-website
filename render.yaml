@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: mp-school-demo
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && npx --no-install prisma db push --skip-generate && node prisma/seed.js
+    startCommand: npm run start:render
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NEXTAUTH_SECRET
+        generateValue: true
+      - key: DEFAULT_SCHOOL_SLUG
+        value: excellence-dewas
+      - key: UPLOAD_DIR
+        value: ./public/uploads

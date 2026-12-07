@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Local SQLite database
+prisma/*.db
+prisma/*.db-journal
+prisma/*.db-wal
+prisma/*.db-shm
+
+# Uploaded files
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Logs & TypeScript cache
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+*.tsbuildinfo
+next-env.d.ts

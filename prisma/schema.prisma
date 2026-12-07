@@ -1,0 +1,428 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// -------------------------------------------------------------
+// Multi-School Multi-Tenant Core Architecture
+// -------------------------------------------------------------
+
+model School {
+  id                String         @id @default(uuid())
+  slug              String         @unique // Subdomain or URL path slug
+  name              String
+  code              String         @unique // MPBSE School Code e.g. 23140501
+  diseCode          String?        // U-DISE+ Code
+  affiliationNumber String         // MP Board Affiliation No
+  board             String         @default("MPBSE")
+  tagline           String?
+  foundedYear       Int?
+  principalName     String
+  principalPhoto    String?
+  principalMessage  String?
+  logoUrl           String?
+  faviconUrl        String?
+  heroTitle         String?
+  heroSubtitle      String?
+  heroImageUrl      String?
+  
+  // Contact & Address
+  address           String
+  district          String         @default("Dewas")
+  state             String         @default("Madhya Pradesh")
+  pincode           String         @default("455001")
+  phonePrimary      String
+  phoneSecondary    String?
+  email             String
+  admissionEmail    String?
+  officeHours       String         @default("8:00 AM - 3:00 PM (Mon-Sat)")
+  mapEmbedUrl       String?
+  
+  // Theme & Branding Customization
+  primaryColor      String         @default("#1e3a8a") // Navy Blue
+  accentColor       String         @default("#d97706")  // MP Gold
+  secondaryColor    String         @default("#059669")// Green
+  
+  // Social Links
+  facebookUrl       String?
+  youtubeUrl        String?
+  instagramUrl      String?
+  twitterUrl        String?
+  
+  // Status
+  isActive          Boolean        @default(true)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  // Tenant Relationships
+  domains           SchoolDomain[]
+  users             User[]
+  pages             Page[]
+  menus             NavigationMenu[]
+  banners           Banner[]
+  faculty           Faculty[]
+  notices           Notice[]
+  albums            GalleryAlbum[]
+  admissions        AdmissionEnquiry[]
+  sessions          AcademicSession[]
+  classes           Class[]
+  calendarEvents    AcademicCalendar[]
+  disclosureCats    DisclosureCategory[]
+  disclosureRecords DisclosureRecord[]
+  facilities        SchoolFacility[]
+  seoSettings       SEOSettings?
+  auditLogs         AuditLog[]
+}
+
+model SchoolDomain {
+  id        String   @id @default(uuid())
+  schoolId  String
+  domain    String   @unique // e.g. "excellence.mpboard.school"
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// Authentication & Role-Based Access Control (RBAC)
+// -------------------------------------------------------------
+
+model User {
+  id           String    @id @default(uuid())
+  schoolId     String
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         String    @default("SCHOOL_ADMIN") // SUPER_ADMIN, SCHOOL_ADMIN, CONTENT_EDITOR, DISCLOSURE_MANAGER
+  isActive     Boolean   @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  school       School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  auditLogs    AuditLog[]
+}
+
+// -------------------------------------------------------------
+// CMS: Dynamic Pages, Menus & Banners
+// -------------------------------------------------------------
+
+model Page {
+  id          String   @id @default(uuid())
+  schoolId    String
+  title       String
+  slug        String
+  content     String   // Rich Markdown / HTML content
+  metaTitle   String?
+  metaDesc    String?
+  bannerImage String?
+  isPublished Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, slug])
+}
+
+model NavigationMenu {
+  id        String   @id @default(uuid())
+  schoolId  String
+  label     String
+  url       String
+  order     Int      @default(0)
+  parentId  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model Banner {
+  id        String   @id @default(uuid())
+  schoolId  String
+  title     String
+  subtitle  String?
+  imageUrl  String
+  linkUrl   String?
+  buttonText String? @default("Learn More")
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// Faculty & Staff Directory
+// -------------------------------------------------------------
+
+model Faculty {
+  id            String   @id @default(uuid())
+  schoolId      String
+  name          String
+  designation   String   // Principal, PGT, TGT, PRT, PTI, Lab Assistant, Office Clerk
+  department    String   // Science, Commerce, Arts, Sports, Administration
+  qualification String   // M.Sc., B.Ed., M.A., Ph.D.
+  subjects      String   // Mathematics, Physics, Hindi, etc.
+  photoUrl      String?
+  experience    String?  // "12 Years"
+  email         String?
+  phone         String?
+  order         Int      @default(0)
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// Notices, Circulars & PDF Downloads
+// -------------------------------------------------------------
+
+model Notice {
+  id          String             @id @default(uuid())
+  schoolId    String
+  title       String
+  category    String             @default("General") // Academic, Examination, Holiday, Sports, Tender
+  content     String
+  isPinned    Boolean            @default(false)
+  isPublished Boolean            @default(true)
+  publishDate DateTime           @default(now())
+  expiryDate  DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  school      School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  attachments NoticeAttachment[]
+}
+
+model NoticeAttachment {
+  id        String   @id @default(uuid())
+  noticeId  String
+  fileName  String
+  fileUrl   String
+  fileType  String   @default("pdf")
+  fileSize  String?  // "1.2 MB"
+  createdAt DateTime @default(now())
+
+  notice    Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// Photo Gallery & Albums
+// -------------------------------------------------------------
+
+model GalleryAlbum {
+  id           String         @id @default(uuid())
+  schoolId     String
+  title        String
+  description  String?
+  category     String         @default("Events") // Sports, Cultural, Annual Function, Campus
+  coverImage   String
+  academicYear String         @default("2026-27")
+  isPublished  Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  school       School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  images       GalleryImage[]
+}
+
+model GalleryImage {
+  id        String       @id @default(uuid())
+  albumId   String
+  title     String?
+  imageUrl  String
+  caption   String?
+  order     Int          @default(0)
+  createdAt DateTime     @default(now())
+
+  album     GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// Admission Enquiries
+// -------------------------------------------------------------
+
+model AdmissionEnquiry {
+  id            String   @id @default(uuid())
+  schoolId      String
+  parentName    String
+  studentName   String
+  classApplied  String   // Nursery, 1st, 9th, 11th Science, etc.
+  phone         String
+  email         String?
+  prevSchool    String?
+  city          String?  @default("Dewas")
+  message       String?
+  status        String   @default("NEW") // NEW, CONTACTED, FOLLOW_UP, CONVERTED, CLOSED
+  notes         String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// Academics: Sessions, Classes & Subjects
+// -------------------------------------------------------------
+
+model AcademicSession {
+  id        String   @id @default(uuid())
+  schoolId  String
+  name      String   // e.g. "2026-2027"
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model Class {
+  id          String    @id @default(uuid())
+  schoolId    String
+  name        String    // e.g. "Class 10th", "Class 12th"
+  stream      String?   // "Science", "Commerce", "Arts", "General"
+  section     String?   // "A", "B"
+  capacity    Int       @default(45)
+  monthlyFee  Float?
+  description String?
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subjects    Subject[]
+}
+
+model Subject {
+  id        String   @id @default(uuid())
+  classId   String
+  name      String   // Mathematics, Physics, Hindi
+  code      String?  // MPBSE Sub Code e.g. "051"
+  isCore    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+}
+
+model AcademicCalendar {
+  id          String   @id @default(uuid())
+  schoolId    String
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime?
+  eventType   String   @default("EVENT") // HOLIDAY, EXAM, EVENT, ADMISSION, RESULT
+  createdAt   DateTime @default(now())
+
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// MP Board Mandatory Public Disclosure Module (14 Required Sections)
+// -------------------------------------------------------------
+
+model DisclosureCategory {
+  id          String             @id @default(uuid())
+  schoolId    String
+  title       String             // e.g., "A. General Information", "B. Documents & Information"
+  order       Int                @default(0)
+  createdAt   DateTime           @default(now())
+
+  school      School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  records     DisclosureRecord[]
+}
+
+model DisclosureRecord {
+  id           String               @id @default(uuid())
+  schoolId     String
+  categoryId   String
+  sectionCode  String               // e.g. "SEC-01", "SEC-02"
+  sectionTitle String               // e.g. "School Affiliation & Recognition Details"
+  contentJson  String               // Key-value pairs or structured fields (stored as JSON string)
+  notes        String?
+  status       String               @default("PUBLISHED") // DRAFT, PUBLISHED
+  lastUpdated  DateTime             @default(now())
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  school       School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  category     DisclosureCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  documents    DisclosureDocument[]
+}
+
+model DisclosureDocument {
+  id           String           @id @default(uuid())
+  recordId     String
+  documentName String           // e.g. "MPBSE Affiliation Certificate 2026-2029"
+  fileUrl      String           // Path or URL to uploaded PDF
+  docType      String           @default("pdf")
+  issuedBy     String?          // e.g. "Madhya Pradesh Board of Secondary Education, Bhopal"
+  validUntil   DateTime?
+  isVerified   Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+
+  record       DisclosureRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// School Infrastructure & Facilities
+// -------------------------------------------------------------
+
+model SchoolFacility {
+  id          String   @id @default(uuid())
+  schoolId    String
+  name        String   // Physics Lab, Smart Classrooms, Library, Sports Ground
+  category    String   // Academic, Laboratory, Sports, Technology, Campus
+  description String
+  imageUrl    String?
+  features    String?  // Comma-separated highlights
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// SEO Settings & Audit Logging
+// -------------------------------------------------------------
+
+model SEOSettings {
+  id          String   @id @default(uuid())
+  schoolId    String   @unique
+  metaTitle   String
+  metaDesc    String
+  keywords    String?
+  ogImage     String?
+  schemaJson  String?  // Schema.org EducationalOrganization structured data
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  schoolId  String
+  userId    String?
+  action    String   // "CREATED_NOTICE", "UPDATED_DISCLOSURE", "DELETED_FACULTY"
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
